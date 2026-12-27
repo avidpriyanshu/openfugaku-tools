@@ -102,6 +102,10 @@ REC mode word:        0x02a467e0 = 3 (restart fact)
 
 A 100-million-instruction trace with PC watches on the loader entry and the three section bases produced no watched application-entry hit, while remaining strict and frontier-free. These are static targets for the next trace, not a proven handoff: the missing fact is the loader exit branch or context consumer that transfers control into `camera-app`.
 
+A bounded read-only dump of the loaded X-M5 1.30 loader section (`0x81000..0x9ffff`) and a 64 KiB dump at the cataloged camera-app base were disassembled with the repository session tooling plus Capstone. The cache helper ending at `0x9ca2c` is confirmed as the cache-maintenance routine: it reads `CLIDR_EL1`/`CCSIDR_EL1`, selects cache levels, issues `DC CISW`/`DC CSW`, performs `DSB SY`, and returns at `0x9ca2c`. Its internal early-exit gate is `0x9c994: cbz w3, 0x9ca2c`; that is before the return, not the caller's post-return gate. The linear bytes after the return (`0x9ca30`) begin a separate MIDR/MPIDR helper and cannot be treated as caller code.
+
+The same bounded dumps contain no direct AArch64 `BL` target to `0x9c984`/`0x9ca2c` in the loader or camera-app slices, and a 100,000-instruction run with PC watches on `0x9c984` and `0x9ca2c` recorded no entry. Therefore the caller and its first post-cache branch/gate remain unidentified; the available corpus/tooling does not expose the indirect call target or a caller trace. No application-ready or REC gate is being inferred from the adjacent `0x9ca30` helper.
+
 Static trace narrowed the loader exit condition further. A 1,000,000-instruction trace produced only 52 unique PCs per core, all within `0x991ec..0x9ccd8`; the dominant loop is:
 
 ```text

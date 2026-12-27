@@ -65,3 +65,17 @@ prints; update them when the visible change does.
 
 GitHub Actions workflows run only on `workflow_dispatch`, started by a person.
 Do not add `push`, `pull_request`, `schedule` or other automatic triggers.
+
+## Agent skills
+
+### Issue tracker
+
+Engineering tickets and specs for this fork live in GitHub Issues. Use `gh` against `avidpriyanshu/openfugaku-tools`; see `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Use the canonical labels `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human` and `wontfix`; see `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+This is a single-context repository. Read `CONTEXT.md` and `docs/adr/` when present; see `docs/agents/domain.md`.

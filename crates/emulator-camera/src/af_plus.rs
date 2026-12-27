@@ -120,6 +120,14 @@ pub enum TargetError {
     Inactive,
 }
 
+/// State transitions emitted by the emulator-facing AF+ boundary.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum AfPlusTransition {
+    Activated { mode: CaptureMode },
+    Rejected { error: ActivationError },
+    Disabled,
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct AfPlusDecision {
     pub mode: CaptureMode,
@@ -128,10 +136,11 @@ pub struct AfPlusDecision {
 }
 
 /// Emulator-facing AF+ target. This is a behavior adapter, not a firmware hook.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct AfPlusTarget {
     controller: AfPlusController,
     tracker: SubjectTracker,
+    transitions: Vec<AfPlusTransition>,
 }
 
 impl AfPlusTarget {
@@ -145,15 +154,24 @@ impl AfPlusTarget {
         controller
             .set_settings(settings)
             .map_err(TargetError::Settings)?;
-        controller
-            .activate(mode, prerequisites)
-            .map_err(TargetError::Activation)?;
+        if let Err(error) = controller.activate(mode, prerequisites) {
+            self.transitions.push(AfPlusTransition::Rejected { error });
+            return Err(TargetError::Activation(error));
+        }
         self.controller = controller;
+        self.transitions.push(AfPlusTransition::Activated { mode });
         Ok(())
     }
 
     pub fn disable(&mut self) {
+        if matches!(self.controller.state(), AfPlusState::Active { .. }) {
+            self.transitions.push(AfPlusTransition::Disabled);
+        }
         self.controller.disable();
+    }
+
+    pub fn transitions(&self) -> &[AfPlusTransition] {
+        &self.transitions
     }
 
     pub fn evaluate(

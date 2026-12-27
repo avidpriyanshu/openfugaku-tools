@@ -76,7 +76,40 @@ fn x_m5_emulator_target_runs_af_plus_in_movie_mode_with_all_controls() {
 }
 
 #[test]
-fn x_m5_emulator_target_refuses_conflicting_prerequisites() {
+fn x_m5_emulator_target_records_af_plus_state_transitions() {
+    let mut target = AfPlusTarget::default();
+    assert_eq!(target.transitions(), &[]);
+
+    target
+        .enable(
+            CaptureMode::Photo,
+            AfPlusSettings::default(),
+            prerequisites(),
+        )
+        .unwrap();
+    assert_eq!(
+        target.transitions(),
+        &[
+            fujimod_emulator_camera::af_plus::AfPlusTransition::Activated {
+                mode: CaptureMode::Photo,
+            }
+        ]
+    );
+
+    target.disable();
+    assert_eq!(
+        target.transitions(),
+        &[
+            fujimod_emulator_camera::af_plus::AfPlusTransition::Activated {
+                mode: CaptureMode::Photo,
+            },
+            fujimod_emulator_camera::af_plus::AfPlusTransition::Disabled,
+        ]
+    );
+}
+
+#[test]
+fn x_m5_emulator_target_records_rejected_activation_without_mutating_state() {
     let mut target = AfPlusTarget::default();
     let error = target
         .enable(
@@ -93,5 +126,14 @@ fn x_m5_emulator_target_refuses_conflicting_prerequisites() {
     assert!(matches!(
         error,
         fujimod_emulator_camera::af_plus::TargetError::Activation(_)
+    ));
+    assert_eq!(target.transitions().len(), 1);
+    assert!(matches!(
+        target.transitions()[0],
+        fujimod_emulator_camera::af_plus::AfPlusTransition::Rejected { .. }
+    ));
+    assert!(matches!(
+        target.evaluate(&[]),
+        Err(fujimod_emulator_camera::af_plus::TargetError::Inactive)
     ));
 }

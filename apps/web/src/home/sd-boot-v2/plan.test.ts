@@ -1,6 +1,7 @@
 import { expect, test } from 'vite-plus/test';
 import type { SdCardFile, PatchFirmware } from '../../patch/catalog';
 import type { Firmware } from '../../catalog';
+import xt4 from '../../../../../catalog/firmware/xt4/2.12/firmware.json';
 import { storeName, validateOtaRelease, type SdBootV2Release } from '../../ota/release';
 import {
   sdBootV2Files,
@@ -464,4 +465,39 @@ test('manual X-Processor 4 SD cards use only their own two root files', () => {
   expect(
     releaseCameras([{ ...entry, image_mode: 'xp4-sd-boot-v2-manual' }], catalog, card),
   ).toHaveLength(1);
+});
+
+test('the X-T4 is offered once a release has both its files and the manual image', () => {
+  const processor = 'X-Processor 4';
+  const catalog = [{ sha256: xt4.update.sha256, processor }] as Firmware[];
+  const entry = {
+    ...release(xt4.id, 1, xt4.update.sha256),
+    model: 'X-T4',
+    version: xt4.version,
+    image_mode: 'xp4-sd-boot-v2-manual',
+  };
+  const card = [
+    firmwareFile('FFINIT.BIN', digest('1'), xt4.id),
+    firmwareFile('FFBOOT.BIN', digest('2'), xt4.id),
+  ];
+  const others = ['FFINIT.BIN', 'FFBOOT.BIN'].map((path) =>
+    firmwareFile(path, digest('3'), 'xs10-311'),
+  );
+  // Not before the release has the X-T4's own files.
+  for (const files of [[], card.slice(0, 1), card.slice(1), others])
+    expect(releaseCameras([entry], catalog, files)).toEqual([]);
+  expect(releaseCameras([], catalog, card)).toEqual([]);
+
+  const cameras = releaseCameras([entry], catalog, [...card, ...others]);
+  expect(cameras).toMatchObject([{ id: 'XT4-212', model: 'X-T4', version: '2.12', processor }]);
+  const plan = sdBootV2Plan({
+    cameras,
+    card: [...card, ...others, file('FUJIMOD/RECIPES/A.JSN', digest('4'))],
+    releases: new Map(),
+    firmwareTags: { [xt4.id]: '1.0.0' },
+    processorTags: {},
+    excluded: new Set(),
+  });
+  expect(plan.problems).toEqual([]);
+  expect(plan.files).toEqual(card.map((row) => ({ ...row, from: 'release', releaseTag: '1.0.0' })));
 });

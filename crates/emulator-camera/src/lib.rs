@@ -14,6 +14,7 @@
 //! OpenError that names the boot stage it reached. A boot is saved in the state directory's boot cache when the
 //! caller asked for it, and a later open with the same inputs restores that
 //! checkpoint instead of booting.
+pub mod af_plus;
 mod cache;
 pub mod description;
 mod flash;

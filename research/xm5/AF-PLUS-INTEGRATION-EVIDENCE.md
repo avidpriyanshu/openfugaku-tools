@@ -14,7 +14,9 @@ This record is intentionally conservative. It documents what the repository curr
 - The cataloged settings record identifies stock configuration source, configuration and saved-copy regions, and several derived/profile fields. This is evidence for configuration storage layout, not evidence of AF+ semantics.
 - The cataloged memory reservations identify `main_heap`, `font_library` and `language_fonts`. They do not identify an AF+ runtime allocation or AF state object.
 - The X-M5 catalog currently has no `service-workflow.generated.json`. Therefore the public catalog does not provide a verified physical service-mode workflow for this body.
-- Searches of the X-M5 catalog for focus-related terms find controls, bulk and UI naming evidence, but no AF+ controller, subject-selection hook, or X-M5-specific focus state transition suitable for a patch target.
+- The X-M5 1.30 XP5 boot manifest places the AE/contrast-AF statistics banks at `0xff800000` and `0xff8075a0`, each `0x75a0` bytes, and explicitly states that the statistics model writes frames there so contrast AF can see the scene. This is the strongest current X-M5-specific AF data seam, but it is not yet the controller/state-transition hook needed for AF+.
+- A real X-M5 1.30 emulator boot was run from the verified public update with Unicorn: it reached a strict run with no frontier or unmodeled accesses. A second run accepted timed `S1` hold/release actions without an execution failure. These runs validate the stock emulator path, not AF+ firmware behavior.
+- The emulator-facing AF+ target and integration tests are now merged separately; they intentionally do not claim this statistics-bank seam is an AF+ patch point.
 
 ## What this does not prove
 

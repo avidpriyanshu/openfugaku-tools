@@ -1,5 +1,43 @@
 //! Emulator-visible AF+ state contract for X-M5 behavior work.
 
+use serde::{Deserialize, Serialize};
+
+/// The menu-level AF+ settings persisted to the SD-card configuration model.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+pub struct AfPlusSettings {
+    pub face_only: bool,
+    pub box_priority: bool,
+    pub subject_lock: SubjectLock,
+    pub af_tuning: AfTuning,
+}
+
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+pub enum SubjectLock {
+    #[default]
+    Off,
+    Sticky,
+}
+
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+pub enum AfTuning {
+    #[default]
+    Stable,
+    Responsive,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SettingsError {
+    Active,
+}
+
+pub fn encode_settings(settings: &AfPlusSettings) -> serde_json::Result<Vec<u8>> {
+    serde_json::to_vec(settings)
+}
+
+pub fn decode_settings(bytes: &[u8]) -> serde_json::Result<AfPlusSettings> {
+    serde_json::from_slice(bytes)
+}
+
 /// The camera mode in which AF+ is active.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum CaptureMode {
@@ -51,6 +89,7 @@ pub enum ActivationError {
 pub struct AfPlusController {
     state: AfPlusState,
     stock_behavior: StockBehavior,
+    settings: AfPlusSettings,
 }
 
 impl Default for AfPlusController {
@@ -58,6 +97,7 @@ impl Default for AfPlusController {
         Self {
             state: AfPlusState::Off,
             stock_behavior: StockBehavior::Unchanged,
+            settings: AfPlusSettings::default(),
         }
     }
 }
@@ -93,6 +133,18 @@ impl AfPlusController {
         self.stock_behavior = StockBehavior::Unchanged;
     }
 
+    pub fn set_settings(&mut self, settings: AfPlusSettings) -> Result<(), SettingsError> {
+        if matches!(self.state, AfPlusState::Active { .. }) {
+            return Err(SettingsError::Active);
+        }
+        self.settings = settings;
+        Ok(())
+    }
+
+    pub fn settings(&self) -> AfPlusSettings {
+        self.settings
+    }
+
     pub fn state(&self) -> AfPlusState {
         self.state
     }
@@ -112,6 +164,45 @@ mod tests {
             continuous_af: true,
             face_detection: true,
         }
+    }
+
+    #[test]
+    fn settings_round_trip_through_the_sd_card_configuration_model() {
+        let settings = AfPlusSettings {
+            face_only: true,
+            box_priority: true,
+            subject_lock: SubjectLock::Sticky,
+            af_tuning: AfTuning::Responsive,
+        };
+
+        let encoded = encode_settings(&settings).expect("settings should serialize");
+        let decoded = decode_settings(&encoded).expect("settings should deserialize");
+
+        assert_eq!(decoded, settings);
+    }
+
+    #[test]
+    fn settings_can_be_changed_only_while_af_plus_is_off() {
+        let mut controller = AfPlusController::default();
+        let settings = AfPlusSettings {
+            face_only: true,
+            box_priority: false,
+            subject_lock: SubjectLock::Off,
+            af_tuning: AfTuning::Stable,
+        };
+
+        controller
+            .set_settings(settings)
+            .expect("menu settings should be editable while AF+ is off");
+        assert_eq!(controller.settings(), settings);
+
+        controller
+            .activate(CaptureMode::Photo, compatible())
+            .expect("compatible prerequisites should activate AF+");
+        assert_eq!(
+            controller.set_settings(AfPlusSettings::default()),
+            Err(SettingsError::Active)
+        );
     }
 
     #[test]

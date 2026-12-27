@@ -68,6 +68,8 @@ S1 hold/release at 7000/9000 ms
 
 The run completed cleanly, but the firmware stayed in the same wait-loop PCs and did not enter the cataloged scanner callbacks (`0x1517940`, `0x1516a48`, `0x1516c3c`) when those PCs were watched. Therefore `S1`/`S2` is a valid delivered input candidate but not yet a proven stimulus for the shooting/focus path in this emulator configuration. The required event remains unidentified.
 
+The immediate prerequisite gap is now explicit in the catalog: `catalog/firmware/xm5/1.30/firmware.json` declares only `start.kind = "loader"` and has no generated observation or REC-readiness facts. The host therefore has no X-M5-specific application-ready boundary to wait for or verify before dispatching focus input. The next engineering step is to derive and record that application/event-consumer boundary from the X-M5 1.30 corpus, rather than adding another guessed input sequence.
+
 ## Safety boundary
 
 Do not attempt an undocumented service-mode button sequence. Do not use the camera OFF switch in service mode. Do not execute RAM code, write internal flash or deploy an AF+ payload based on this record.

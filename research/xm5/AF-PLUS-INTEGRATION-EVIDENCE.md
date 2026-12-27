@@ -1,16 +1,17 @@
 # X-M5 1.30 AF+ Integration-Point Evidence
 
-Status: **not identified**
+Status: **static service facts located; AF+ hook not yet identified**
 
 This record is intentionally conservative. It documents what the repository currently proves and what it does not prove. It is not a patch target and it does not authorize physical-camera access or any firmware write.
 
 ## Verified repository evidence
 
 - Firmware identity is `xm5-130`, body `xm5`, version `1.30`.
-- The X-M5 firmware catalog has generated records for bulk access, controls, flash, memory reservations, restart, settings, state and UI names.
+- The generated X-M5 1.30 progress record reports the static-analysis milestone **“Service-mode entry, debug gate and FF80 memory access located”** as passed. This is repository evidence that the analysis artifacts exist; it is not yet an operator-verified physical session.
+- The public service page documents the safe exit rule: remove the battery to leave service mode; do not switch the camera off in service mode.
+- The public generated catalog does not expose a complete, verified X-M5 button sequence in a `service-workflow.generated.json` file. The exact human entry procedure therefore still requires confirmation from the underlying analysis artifact or a maintainer.
 - The cataloged flash reader uses the `xp5-cmd-callback` transport and names the `flash_read` reader plus its request and dispatch ranges.
-- The cataloged flash window is a serial NAND window, with a Winbond W35N01JW device identity.
-- The cataloged settings record identifies stock configuration source, configuration and saved-copy regions, but its top-level `fields` list is empty. This is evidence for configuration storage layout, not evidence of AF+ semantics.
+- The cataloged settings record identifies stock configuration source, configuration and saved-copy regions, and several derived/profile fields. This is evidence for configuration storage layout, not evidence of AF+ semantics.
 - The cataloged memory reservations identify `main_heap`, `font_library` and `language_fonts`. They do not identify an AF+ runtime allocation or AF state object.
 - The X-M5 catalog currently has no `service-workflow.generated.json`. Therefore the public catalog does not provide a verified physical service-mode workflow for this body.
 - Searches of the X-M5 catalog for focus-related terms find controls, bulk and UI naming evidence, but no AF+ controller, subject-selection hook, or X-M5-specific focus state transition suitable for a patch target.

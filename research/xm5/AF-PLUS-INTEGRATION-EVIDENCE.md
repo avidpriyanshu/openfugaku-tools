@@ -88,6 +88,20 @@ interactive_window_count: 0
 
 This is useful negative evidence: the added NAND hand-off context and upper DDR PHY ranges expand clean execution and allow activity on core 4, but they do not yet demonstrate a loader-to-application transition or REC readiness. The commits remain local and unpushed; no additional model component is justified by this run alone.
 
+A static handoff inventory now gives bounded candidates without claiming a transition:
+
+```text
+loader section:       0x00081000 .. 0x0009f2c0
+initial loader PC:    0x000991ec
+loader x21 context:   0x0001e9f0
+camera-app section:   0x011c1000 .. 0x02dc7e20
+recording-app section:0x02d9b000 .. 0x043ad000
+ui-overlays section:  0x060bb000 .. 0x06fc0c00
+REC mode word:        0x02a467e0 = 3 (restart fact)
+```
+
+A 100-million-instruction trace with PC watches on the loader entry and the three section bases produced no watched application-entry hit, while remaining strict and frontier-free. These are static targets for the next trace, not a proven handoff: the missing fact is the loader exit branch or context consumer that transfers control into `camera-app`.
+
 ## Safety boundary
 
 Do not attempt an undocumented service-mode button sequence. Do not use the camera OFF switch in service mode. Do not execute RAM code, write internal flash or deploy an AF+ payload based on this record.

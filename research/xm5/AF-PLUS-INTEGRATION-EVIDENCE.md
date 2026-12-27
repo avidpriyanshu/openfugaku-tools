@@ -36,6 +36,24 @@ Ticket #7 cannot identify a safe X-M5 AF integration point from current catalog 
 
 Until one of those exists, the AF+ controller remains an emulator behavior contract only. No firmware target is recorded here.
 
+## Latest emulator instrumentation
+
+A stock X-M5 1.30 run was instrumented without loading a mod or writing any camera state:
+
+```text
+engine: unicorn
+execution_policy: exact
+run: 10 guest seconds
+watch_writes: 0xff800000:0x75a0, 0xff8075a0:0x75a0
+result: guest-time-limit
+frontier: []
+unmodeled: []
+```
+
+The run executed the real firmware path cleanly, but emitted no writes to either AE/contrast-AF statistics bank and did not expose a focus-state transition. The final processor state remained in the stock wait loop (`core 0 pc 0x994c0`; cores 1-3 pc `0x15ec5fc`). This is useful negative evidence: the current boot/input scenario does not reach the AF statistics producer or AF controller, so it cannot identify the AF+ hook.
+
+The next emulator-only step is to establish a reproducible path into the shooting/focus loop, or derive the relevant firmware call/data boundary from the X-M5 corpus before adding any AF+ hook claim.
+
 ## Safety boundary
 
 Do not attempt an undocumented service-mode button sequence. Do not use the camera OFF switch in service mode. Do not execute RAM code, write internal flash or deploy an AF+ payload based on this record.

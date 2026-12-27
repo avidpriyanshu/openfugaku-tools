@@ -113,6 +113,66 @@ impl SubjectTracker {
     }
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum TargetError {
+    Activation(ActivationError),
+    Settings(SettingsError),
+    Inactive,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct AfPlusDecision {
+    pub mode: CaptureMode,
+    pub subject: Option<SubjectId>,
+    pub response: FocusResponse,
+}
+
+/// Emulator-facing AF+ target. This is a behavior adapter, not a firmware hook.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct AfPlusTarget {
+    controller: AfPlusController,
+    tracker: SubjectTracker,
+}
+
+impl AfPlusTarget {
+    pub fn enable(
+        &mut self,
+        mode: CaptureMode,
+        settings: AfPlusSettings,
+        prerequisites: Prerequisites,
+    ) -> Result<(), TargetError> {
+        let mut controller = self.controller;
+        controller
+            .set_settings(settings)
+            .map_err(TargetError::Settings)?;
+        controller
+            .activate(mode, prerequisites)
+            .map_err(TargetError::Activation)?;
+        self.controller = controller;
+        Ok(())
+    }
+
+    pub fn disable(&mut self) {
+        self.controller.disable();
+    }
+
+    pub fn evaluate(
+        &mut self,
+        candidates: &[SubjectCandidate],
+    ) -> Result<AfPlusDecision, TargetError> {
+        let mode = match self.controller.state() {
+            AfPlusState::Active { mode } => mode,
+            AfPlusState::Off => return Err(TargetError::Inactive),
+        };
+        let settings = self.controller.settings();
+        Ok(AfPlusDecision {
+            mode,
+            subject: self.tracker.choose(&settings, candidates),
+            response: focus_response(settings.af_tuning),
+        })
+    }
+}
+
 /// The camera mode in which AF+ is active.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum CaptureMode {

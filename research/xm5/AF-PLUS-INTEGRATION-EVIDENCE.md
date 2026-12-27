@@ -102,6 +102,16 @@ REC mode word:        0x02a467e0 = 3 (restart fact)
 
 A 100-million-instruction trace with PC watches on the loader entry and the three section bases produced no watched application-entry hit, while remaining strict and frontier-free. These are static targets for the next trace, not a proven handoff: the missing fact is the loader exit branch or context consumer that transfers control into `camera-app`.
 
+Static trace narrowed the loader exit condition further. A 1,000,000-instruction trace produced only 52 unique PCs per core, all within `0x991ec..0x9ccd8`; the dominant loop is:
+
+```text
+0x9ccb4 .. 0x9ccc4  compare / conditional branch back to 0x9ccb4
+0x9ccc8 .. 0x9cccc  second conditional branch back to 0x9cca8
+0x9ccd8             branch back to 0x9cc70
+```
+
+No trace entry reached `0x11c1000`, `0x2d9b000`, or `0x60bb000`. The immediate static target is therefore the loader wait-loop’s condition and the state/register it polls, not another application-base watch. No new hardware range is justified until that exit condition is identified.
+
 ## Safety boundary
 
 Do not attempt an undocumented service-mode button sequence. Do not use the camera OFF switch in service mode. Do not execute RAM code, write internal flash or deploy an AF+ payload based on this record.

@@ -54,6 +54,20 @@ The run executed the real firmware path cleanly, but emitted no writes to either
 
 The next emulator-only step is to establish a reproducible path into the shooting/focus loop, or derive the relevant firmware call/data boundary from the X-M5 corpus before adding any AF+ hook claim.
 
+## Candidate input stimulus check
+
+The X-M5 control catalog maps the shutter half-press to debug key `S1` and full press to `S1` followed by `S2`. A timed emulator run exercised both sequences:
+
+```text
+S1 hold at 2000 ms
+S2 hold at 3000 ms
+S2 release at 5000 ms
+S1 release at 6000 ms
+S1 hold/release at 7000/9000 ms
+```
+
+The run completed cleanly, but the firmware stayed in the same wait-loop PCs and did not enter the cataloged scanner callbacks (`0x1517940`, `0x1516a48`, `0x1516c3c`) when those PCs were watched. Therefore `S1`/`S2` is a valid delivered input candidate but not yet a proven stimulus for the shooting/focus path in this emulator configuration. The required event remains unidentified.
+
 ## Safety boundary
 
 Do not attempt an undocumented service-mode button sequence. Do not use the camera OFF switch in service mode. Do not execute RAM code, write internal flash or deploy an AF+ payload based on this record.

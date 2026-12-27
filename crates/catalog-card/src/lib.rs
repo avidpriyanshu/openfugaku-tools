@@ -91,6 +91,11 @@ pub enum Mechanism {
     },
     /// Existing asynchronous file SDK, invoked through a stock dispatcher.
     StockSdk(Box<StockSdk>),
+    /// An installed AArch64 provider (a runtime-install image) drives the stock
+    /// file layer through the guarded stock CMD callback. The arena is the
+    /// reserved RAM the provider owns; the callback, its data-cache clean and
+    /// the checked stock code around it come from the body's runtime facts.
+    Xp5Runtime(Box<Xp5Runtime>),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -182,6 +187,28 @@ pub struct StockHeap {
     pub code_checks: Vec<CodeCheck>,
 }
 
+/// X-Processor 5 card access through an installed runtime-install provider.
+/// The provider owns `arena_bytes` of reserved RAM at `arena_address`; the
+/// host enters it through the stock `callback`, which the installer wraps and
+/// restores around each operation, and keeps the data cache coherent with
+/// `data_cache_clean`. `build` identifies the installed image; the checks pin
+/// the stock code the installer relies on.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[cfg_attr(
+    all(target_arch = "wasm32", not(target_os = "emscripten")),
+    derive(tsify::Tsify)
+)]
+#[serde(deny_unknown_fields)]
+pub struct Xp5Runtime {
+    pub arena_address: u32,
+    pub arena_bytes: u32,
+    pub callback: u32,
+    pub data_cache_clean: u32,
+    pub build: u32,
+    pub code_checks: Vec<CodeCheck>,
+}
+
 fn default_ui_mode_bytes() -> u32 {
     4
 }
@@ -212,11 +239,16 @@ impl FirmwareCard {
         }
         let heap = match &self.mechanism {
             Mechanism::StockSdk(p) => p.heap.as_ref(),
-            Mechanism::Mailbox { .. } => None,
+            Mechanism::Mailbox { .. } | Mechanism::Xp5Runtime(_) => None,
+        };
+        let mechanism_checks: &[CodeCheck] = match &self.mechanism {
+            Mechanism::Xp5Runtime(runtime) => &runtime.code_checks,
+            _ => &[],
         };
         for c in self
             .code_checks
             .iter()
+            .chain(mechanism_checks)
             .chain(heap.into_iter().flat_map(|heap| &heap.code_checks))
         {
             if c.size == 0
@@ -389,6 +421,29 @@ impl FirmwareCard {
                     {
                         return Err("Stock card control range overlaps its pool".into());
                     }
+                }
+            }
+            Mechanism::Xp5Runtime(runtime) => {
+                let pinned = |routine: u32| {
+                    runtime.code_checks.iter().any(|c| {
+                        c.size > 0
+                            && u64::from(routine) >= c.address
+                            && u64::from(routine) < c.address + c.size
+                            && c.sha256.len() == 64
+                            && c.sha256.bytes().all(|b| b.is_ascii_hexdigit())
+                    })
+                };
+                if runtime.arena_bytes == 0
+                    || runtime.arena_address % 4096 != 0
+                    || u64::from(runtime.arena_address) + u64::from(runtime.arena_bytes)
+                        > 1u64 << 32
+                    || runtime.callback % 4 != 0
+                    || runtime.data_cache_clean % 4 != 0
+                    || runtime.build == 0
+                    || !pinned(runtime.callback)
+                    || !pinned(runtime.data_cache_clean)
+                {
+                    return Err("Invalid X-Processor 5 runtime card geometry".into());
                 }
             }
         }

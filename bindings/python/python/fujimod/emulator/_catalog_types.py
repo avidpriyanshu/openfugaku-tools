@@ -4547,7 +4547,7 @@ class ManualReference(TypedDict, total=False):
     url: Required[str]
 
 
-type Mechanism = MechanismVariant0 | MechanismVariant1
+type Mechanism = MechanismVariant0 | MechanismVariant1 | MechanismVariant2
 
 
 class MechanismVariant0(TypedDict, total=False):
@@ -4604,6 +4604,16 @@ class MechanismVariant1(TypedDict, total=False):
     unlink: Required[int]
     value: Required[int]
     write: Required[int]
+
+
+class MechanismVariant2(TypedDict, total=False):
+    arena_address: Required[int]
+    arena_bytes: Required[int]
+    build: Required[int]
+    callback: Required[int]
+    code_checks: Required[list[CodeCheck]]
+    data_cache_clean: Required[int]
+    kind: Required[Literal["xp5_runtime"]]
 
 
 type MemoryKind = Literal["dram", "rom", "sram", "tcm"]

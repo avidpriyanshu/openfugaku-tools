@@ -2415,9 +2415,28 @@ mod tests {
         };
         let neutral = frame(&mut built, 11);
         program(&mut built, "color", COLOR, &[(0x100, 1104 | 302 << 16)]);
-        assert_ne!(frame(&mut built, 21), neutral);
+        let warm = frame(&mut built, 21);
+        assert_ne!(warm, neutral);
         program(&mut built, "color", COLOR, &[(0x100, 552 | 302 << 16)]);
         assert_eq!(frame(&mut built, 31), neutral);
+
+        // A partial gain update must reach both outputs before the next
+        // frame, preserving the green reference in the upper half.
+        let gain = |built: &mut Built, offset: u64, size, value| {
+            built
+                .board
+                .device_input::<blocks::Block, _>(built.nodes["color"], |block, cx| {
+                    block.write(cx, COLOR + 0x100 + offset, size, value);
+                    Ok(())
+                })
+                .unwrap();
+        };
+        gain(&mut built, 0, 2, 1104);
+        assert_eq!(frame(&mut built, 41), warm);
+        let [lo, hi] = 552u16.to_le_bytes();
+        gain(&mut built, 0, 1, u64::from(lo));
+        gain(&mut built, 1, 1, u64::from(hi));
+        assert_eq!(frame(&mut built, 51), neutral);
     }
 
     #[test]

@@ -1187,6 +1187,7 @@ impl Device for Block {
             } else {
                 self.state.words.insert(base, merged);
             }
+            self.publish();
             return;
         }
         if let (Some(job), Some(offset), Ok(value)) =

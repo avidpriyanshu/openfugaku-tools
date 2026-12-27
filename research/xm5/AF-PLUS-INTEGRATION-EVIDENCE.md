@@ -70,6 +70,8 @@ The run completed cleanly, but the firmware stayed in the same wait-loop PCs and
 
 The immediate prerequisite gap is now explicit in the catalog: `catalog/firmware/xm5/1.30/firmware.json` declares only `start.kind = "loader"` and has no generated observation or REC-readiness facts. The host therefore has no X-M5-specific application-ready boundary to wait for or verify before dispatching focus input. The next engineering step is to derive and record that application/event-consumer boundary from the X-M5 1.30 corpus, rather than adding another guessed input sequence.
 
+A corpus-source check found no checked-in X-M5 function-index/store artifact beyond the generated catalog records. The downloaded public `.DAT` is also not a standalone decompression input: `fujimod-decompress` rejects it at page-size validation (`0x36333733`, expected `0x4000`). Therefore no application-ready address is being guessed from the raw update; the missing corpus/export or a maintainer-supplied X-M5 fact is now the explicit dependency for this milestone.
+
 ## Safety boundary
 
 Do not attempt an undocumented service-mode button sequence. Do not use the camera OFF switch in service mode. Do not execute RAM code, write internal flash or deploy an AF+ payload based on this record.

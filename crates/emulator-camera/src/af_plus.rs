@@ -69,6 +69,50 @@ pub fn select_subject(
         .map(|(_, candidate)| candidate.id)
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum FocusResponse {
+    Hold,
+    Seek,
+}
+
+pub fn focus_response(tuning: AfTuning) -> FocusResponse {
+    match tuning {
+        AfTuning::Stable => FocusResponse::Hold,
+        AfTuning::Responsive => FocusResponse::Seek,
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct SubjectTracker {
+    locked: Option<SubjectId>,
+}
+
+impl SubjectTracker {
+    pub fn choose(
+        &mut self,
+        settings: &AfPlusSettings,
+        candidates: &[SubjectCandidate],
+    ) -> Option<SubjectId> {
+        if settings.subject_lock == SubjectLock::Sticky {
+            if let Some(locked) = self.locked
+                && candidates.iter().any(|candidate| candidate.id == locked)
+            {
+                return Some(locked);
+            }
+        } else {
+            self.locked = None;
+        }
+
+        let selected = select_subject(settings, candidates);
+        self.locked = if settings.subject_lock == SubjectLock::Sticky {
+            selected
+        } else {
+            None
+        };
+        selected
+    }
+}
+
 /// The camera mode in which AF+ is active.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum CaptureMode {
@@ -195,6 +239,59 @@ mod tests {
             continuous_af: true,
             face_detection: true,
         }
+    }
+
+    #[test]
+    fn sticky_retains_the_selected_subject_while_it_remains_eligible() {
+        let mut tracker = SubjectTracker::default();
+        let settings = AfPlusSettings {
+            subject_lock: SubjectLock::Sticky,
+            ..AfPlusSettings::default()
+        };
+        let first = [SubjectCandidate {
+            id: SubjectId(1),
+            is_face: true,
+            in_priority_box: false,
+        }];
+        let competing = [
+            SubjectCandidate {
+                id: SubjectId(2),
+                is_face: true,
+                in_priority_box: true,
+            },
+            first[0],
+        ];
+
+        assert_eq!(tracker.choose(&settings, &first), Some(SubjectId(1)));
+        assert_eq!(tracker.choose(&settings, &competing), Some(SubjectId(1)));
+    }
+
+    #[test]
+    fn sticky_reselects_when_the_locked_subject_leaves_eligibility() {
+        let mut tracker = SubjectTracker::default();
+        let settings = AfPlusSettings {
+            subject_lock: SubjectLock::Sticky,
+            ..AfPlusSettings::default()
+        };
+        let first = [SubjectCandidate {
+            id: SubjectId(1),
+            is_face: true,
+            in_priority_box: false,
+        }];
+        let replacement = [SubjectCandidate {
+            id: SubjectId(2),
+            is_face: true,
+            in_priority_box: false,
+        }];
+
+        tracker.choose(&settings, &first);
+        assert_eq!(tracker.choose(&settings, &replacement), Some(SubjectId(2)));
+    }
+
+    #[test]
+    fn af_tuning_exposes_distinct_focus_response_policies() {
+        assert_eq!(focus_response(AfTuning::Stable), FocusResponse::Hold);
+        assert_eq!(focus_response(AfTuning::Responsive), FocusResponse::Seek);
     }
 
     #[test]

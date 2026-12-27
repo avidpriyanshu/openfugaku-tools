@@ -38,6 +38,37 @@ pub fn decode_settings(bytes: &[u8]) -> serde_json::Result<AfPlusSettings> {
     serde_json::from_slice(bytes)
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct SubjectId(pub u32);
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct SubjectCandidate {
+    pub id: SubjectId,
+    pub is_face: bool,
+    pub in_priority_box: bool,
+}
+
+pub fn select_subject(
+    settings: &AfPlusSettings,
+    candidates: &[SubjectCandidate],
+) -> Option<SubjectId> {
+    candidates
+        .iter()
+        .enumerate()
+        .filter(|(_, candidate)| !settings.face_only || candidate.is_face)
+        .min_by_key(|(index, candidate)| {
+            (
+                if settings.box_priority && !candidate.in_priority_box {
+                    1
+                } else {
+                    0
+                },
+                *index,
+            )
+        })
+        .map(|(_, candidate)| candidate.id)
+}
+
 /// The camera mode in which AF+ is active.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum CaptureMode {
@@ -164,6 +195,60 @@ mod tests {
             continuous_af: true,
             face_detection: true,
         }
+    }
+
+    #[test]
+    fn face_only_rejects_non_face_candidates() {
+        let candidates = [
+            SubjectCandidate {
+                id: SubjectId(1),
+                is_face: false,
+                in_priority_box: true,
+            },
+            SubjectCandidate {
+                id: SubjectId(2),
+                is_face: true,
+                in_priority_box: false,
+            },
+        ];
+
+        assert_eq!(
+            select_subject(
+                &AfPlusSettings {
+                    face_only: true,
+                    ..AfPlusSettings::default()
+                },
+                &candidates,
+            ),
+            Some(SubjectId(2))
+        );
+    }
+
+    #[test]
+    fn box_priority_wins_when_eligible_subjects_compete() {
+        let candidates = [
+            SubjectCandidate {
+                id: SubjectId(1),
+                is_face: true,
+                in_priority_box: false,
+            },
+            SubjectCandidate {
+                id: SubjectId(2),
+                is_face: false,
+                in_priority_box: true,
+            },
+        ];
+
+        assert_eq!(
+            select_subject(
+                &AfPlusSettings {
+                    box_priority: true,
+                    ..AfPlusSettings::default()
+                },
+                &candidates,
+            ),
+            Some(SubjectId(2))
+        );
     }
 
     #[test]

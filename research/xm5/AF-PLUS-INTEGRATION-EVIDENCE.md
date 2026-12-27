@@ -112,6 +112,18 @@ Static trace narrowed the loader exit condition further. A 1,000,000-instruction
 
 No trace entry reached `0x11c1000`, `0x2d9b000`, or `0x60bb000`. The immediate static target is therefore the loader wait-loop’s condition and the state/register it polls, not another application-base watch. No new hardware range is justified until that exit condition is identified.
 
+The wait-loop decode corrected the earlier interpretation. `0x9ccb4..0x9ccc4` is an AArch64 cache-maintenance loop, not an application-ready register poll:
+
+```text
+0x9cc58  mrs x0, clidr_el1
+0x9cc84  msr csselr_el1, x10
+0x9cc8c  mrs x1, ccsidr_el1
+0x9ccbc  dc isw, x11
+0x9ccc4  b.ge 0x9ccb4
+```
+
+It iterates cache levels from `CLIDR_EL1`/`CCSIDR_EL1` and issues `DC ISW`; it contains no MMIO load or application-state read. A longer 1-billion-instruction run remained strict/frontier-free but still ended with no application/REC state; representative status PCs included idle/worker locations `0x15ec5fc`, `0x6b40718`, and `0x867f4`, with all cores eventually waiting. The next static target is the caller that invokes this cache routine and the subsequent loader gate, not the cache loop itself.
+
 ## Safety boundary
 
 Do not attempt an undocumented service-mode button sequence. Do not use the camera OFF switch in service mode. Do not execute RAM code, write internal flash or deploy an AF+ payload based on this record.

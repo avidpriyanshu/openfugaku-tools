@@ -72,6 +72,22 @@ The immediate prerequisite gap is now explicit in the catalog: `catalog/firmware
 
 A corpus-source check found no checked-in X-M5 function-index/store artifact beyond the generated catalog records. The downloaded public `.DAT` is also not a standalone decompression input: `fujimod-decompress` rejects it at page-size validation (`0x36333733`, expected `0x4000`). Therefore no application-ready address is being guessed from the raw update; the missing corpus/export or a maintainer-supplied X-M5 fact is now the explicit dependency for this milestone.
 
+A focused post-change handoff run was bounded at 100,000,000 instructions with the two local startup-context commits present (`ffb4ad221`, `e774ed751`). It completed with `instruction-limit` rather than host timeout:
+
+```text
+execution_mode: strict
+frontier: []
+instructions_by_core: [64324013, 10170429, 9772457, 14607567, 1125534]
+guest_seconds: 0.066553881
+wall_seconds: 2.789260459
+devices: 40
+first_frame: null
+shooting_screen: null
+interactive_window_count: 0
+```
+
+This is useful negative evidence: the added NAND hand-off context and upper DDR PHY ranges expand clean execution and allow activity on core 4, but they do not yet demonstrate a loader-to-application transition or REC readiness. The commits remain local and unpushed; no additional model component is justified by this run alone.
+
 ## Safety boundary
 
 Do not attempt an undocumented service-mode button sequence. Do not use the camera OFF switch in service mode. Do not execute RAM code, write internal flash or deploy an AF+ payload based on this record.

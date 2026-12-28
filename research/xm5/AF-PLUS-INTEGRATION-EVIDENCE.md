@@ -136,7 +136,9 @@ Tracing `session.set_position` through `emulator-controls::panel::prepare` revea
 
 A cross-model scan found no verified X-M5 electrical mapping to reuse. Existing Fujifilm models consistently represent claimed S1/S2 as GPIO terms with `expected_level: false`, but the scanner sources and bounds are model-specific: common mappings use source `2/3`, physical keys `7/8`, and combined ranges such as `1..32/34`; X-M5’s authoritative rows are physical keys `25/26`, source `0/1`, and `kind_4`. No X-M5 body catalog entry defines a `controls-gpio-*` or shutter GPIO connection, and no existing model shares this X-M5 row/source tuple.
 
-Therefore the only defensible result is a missing mapping, not a copied `WireKind`: the likely electrical shape is a GPIO-backed `kind_4` input with active-low expectation, but connection identity, source bounds, and scanner realization remain unverified for X-M5. I am not adding those values to the catalog or using another body’s wiring as a substitute. The next acceptable evidence is an X-M5-specific body/register mapping or a runtime trace proving which input peripheral feeds physical keys `25/26`; until then S1/S2 cannot be driven through the real scanner path.
+A targeted X-M5 corpus search found no electrical metadata matching the authoritative tuple `(physical_key 25/26, source 0/1, kind_4)`. The only X-M5 records are the row-18/19 scanner witnesses with `electrical: null`; no `controls-gpio-*`, GPIO connection, polarity, or source bounds are present in the X-M5 body/firmware catalog. Firmware boot metadata contains unrelated strap/flash MMIO (`0xff90e000`, `0xff90a0e0`) but no verified input-peripheral mapping for these scanner sources.
+
+Cross-model records confirm only a generic pattern—active-low GPIO S1/S2—but no model shares the X-M5 physical-key/source tuple. Consequently there is no evidence-based `WireKind` to add. The bridge remains blocked pending an X-M5-specific runtime peripheral access correlation or body/register corpus artifact; the queue remains untouched and no input path is being fabricated.
 
 ```text
 0x9ccb4 .. 0x9ccc4  compare / conditional branch back to 0x9ccb4

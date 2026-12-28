@@ -136,13 +136,20 @@ Tracing `session.set_position` through `emulator-controls::panel::prepare` revea
 
 A cross-model scan found no verified X-M5 electrical mapping to reuse. Existing Fujifilm models consistently represent claimed S1/S2 as GPIO terms with `expected_level: false`, but the scanner sources and bounds are model-specific: common mappings use source `2/3`, physical keys `7/8`, and combined ranges such as `1..32/34`; X-M5’s authoritative rows are physical keys `25/26`, source `0/1`, and `kind_4`. No X-M5 body catalog entry defines a `controls-gpio-*` or shutter GPIO connection, and no existing model shares this X-M5 row/source tuple.
 
-The peripheral-side probe now reaches the concrete scanner source array. Function `0x1516f88` reads `0x227b440 + (source << 1)` for `kind_4` records; records 18/19 therefore consume source slots `0` and `1`. The runtime initialization sampler `0x1517974` writes the 15 source slots at `0x227b440..0x227b45c` through `0x14bcbe4 → 0x9efb0`:
+`0x9efb0` is now resolved statically as the source-peripheral reader. It validates source IDs `0..14`, computes `0xff906010 + (source << 2)`, performs a 32-bit MMIO read, masks the result with `0x0fff`, and stores the 16-bit value at the caller’s buffer:
 
-- source `0` / physical key `25`: `0x0a99`
-- source `1` / physical key `26`: `0x0fff`
-- other sampled slots include `2..4 = 0x0fff`, `5..7 = 0`, `8 = 0x0fff`, `9..10 = 0`, `11..13 = 0x0fff`, `14 = 0x0870`
+```text
+source 0  -> 0xff906010 -> 0x227b440 -> physical key 25
+source 1  -> 0xff906014 -> 0x227b442 -> physical key 26
+source 5  -> 0xff906024
+source 6  -> 0xff906028
+source 8  -> 0xff906030
+source 9  -> 0xff906034
+```
 
-These are runtime values, not copied catalog defaults. No subsequent source-array write occurs when the S1 action is delivered; the action still reaches the separate debug-event producer and emits `0x22`. The direct `kind_4` records read source slots `0/1`, but the current adapter does not change those slots. Their peripheral register identity and polarity remain unresolved: `0x14bcbe4` delegates the source read to `0x9efb0`, while `0x1516f88` performs the scanner bounds test against the loaded record. This narrows the next probe to the implementation/caller of `0x9efb0` and the MMIO reads it performs; no mapping or queue write was changed.
+The row-18/19 records’ bounds are also visible in the loaded table: source 0 accepts `1..1`, and source 1 accepts `1..2`. Runtime initialization read source 0 as `0x0a99` and source 1 as `0x0fff`, so neither satisfied its row’s bounds. This identifies the exact X-M5 input register block and source bounds without guessing a GPIO model. Polarity is still not established: the firmware masks 12-bit values and applies range tests, but the current evidence does not prove whether an asserted shutter level should be represented by `0`, `1`, or another register value.
+
+A low-overhead MMIO watch independently confirms the runtime reads: `0xff906010` was read at `0.025376 s` through `0x9ed88 → 0x9efe0 → 0x14bcbfc`, and initialization reads at `0.025831 s` covered both `0xff906010` and `0xff906014` through `0x9ed88 → 0x9efe0 → 0x14bcbfc → 0x1517974 → 0x1518cf8 → 0x16093e0`. The reads are real firmware peripheral accesses, not catalog-only addresses. The watch ended at the wall-clock limit before the scheduled S1 action, so it does not establish a pressed-level transition or polarity.
 
 ```text
 0x9ccb4 .. 0x9ccc4  compare / conditional branch back to 0x9ccb4

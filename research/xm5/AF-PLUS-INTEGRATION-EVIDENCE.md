@@ -136,19 +136,11 @@ Tracing `session.set_position` through `emulator-controls::panel::prepare` revea
 
 A cross-model scan found no verified X-M5 electrical mapping to reuse. Existing Fujifilm models consistently represent claimed S1/S2 as GPIO terms with `expected_level: false`, but the scanner sources and bounds are model-specific: common mappings use source `2/3`, physical keys `7/8`, and combined ranges such as `1..32/34`; X-M5’s authoritative rows are physical keys `25/26`, source `0/1`, and `kind_4`. No X-M5 body catalog entry defines a `controls-gpio-*` or shutter GPIO connection, and no existing model shares this X-M5 row/source tuple.
 
-A lower-overhead stock run reached the scheduled debug-key actions. This changes the boundary: the adapter does reach the real firmware queue, but it emits event `0x22`, not shutter events `7/8`.
+The table inspection explains `0x22` exactly. At `0x1af5500 + 0*8`, the first mapping entry is event `34` (`0x22`) with predicate bytes `[0,0,0,0]`. The subsequent entries map other four-byte combinations to events `33`, `32`, `31`, `30`, `38`, `29`, `28`, `37`, `27`, `36`, and `35`. The event word at `0x1e250d24` is consequently `34` in the observed default path.
 
-Observed in separate S1-only and S2-only runs:
+`0x1518800` samples four predicates by calling `0x14bcbe4` with IDs `5`, `6`, `8`, and `9`, storing each result in its stack frame, then matches those four values against the table at `0x1af5500`. `0x14bcbe4` is a bounded source reader that delegates to `0x9efb0` and writes the sampled halfword to the supplied buffer; it is not the S1/S2 event producer itself. The runtime S1-only and S2-only traces both matched table entry 0: all four sampled values remained zero, so the producer selected event `0x22`.
 
-- queue write: `0x151638c/0x1516390` → `0x227b4c0/0x227b4c4`
-- caller LR: `0x1518934`
-- event/value: `0x22/1`
-- guest time: `0.881191 s`
-- the queue entry is drained by `0x1517d34` around `0.8881 s`
-
-Disassembly identifies the producer as the function at `0x1518800`: it samples four debug-key predicates through `0x14bcbe4`, matches a table at `0x1af5500`, loads the resulting event from `0x1e250d24`, then calls `0x1516370`. Thus `session.set_position` is not being ignored and the queue is not bypassed; the current debug-key mapping collapses both S1 and S2 actions into firmware event `0x22`. It does not produce row-18/event-7 or row-19/event-8.
-
-The next trace target is the mapping table/consumer around `0x1af5500`, `0x1e250d24`, and the `0x1518800` predicate inputs, to determine whether `0x22` is a deliberate debug adapter event or an incomplete shutter translation. No queue injection or catalog mapping change was made.
+This is stronger than a generic missing-GPIO hypothesis: the debug-key action reaches the firmware producer, but it does not alter the four source predicates consumed by `0x1518800`. The evidence-backed missing bridge is now between `session.set_position` and the source IDs `5/6/8/9` (or their modeled input peripheral), not between the queue and dispatcher. The next trace should capture `0x14bcbe4`/`0x9efb0` source reads and identify which source ID corresponds to the claimed row-18/19 physical keys before any mapping change.
 
 ```text
 0x9ccb4 .. 0x9ccc4  compare / conditional branch back to 0x9ccb4

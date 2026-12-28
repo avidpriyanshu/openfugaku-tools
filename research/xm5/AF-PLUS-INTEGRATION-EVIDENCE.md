@@ -160,6 +160,21 @@ The wait-loop decode corrected the earlier interpretation. `0x9ccb4..0x9ccc4` is
 
 It iterates cache levels from `CLIDR_EL1`/`CCSIDR_EL1` and issues `DC ISW`; it contains no MMIO load or application-state read. A longer 1-billion-instruction run remained strict/frontier-free but still ended with no application/REC state; representative status PCs included idle/worker locations `0x15ec5fc`, `0x6b40718`, and `0x867f4`, with all cores eventually waiting. The next static target is the caller that invokes this cache routine and the subsequent loader gate, not the cache loop itself.
 
+## X-M5 row-18/19 input peripheral investigation
+
+A bounded read-only comparison of the existing X-M5 1.30 application dump, catalog table, MMIO metadata, and saved runtime report produced partial but concrete evidence. The firmware scanner table is at `0x1e25040`, stride `0x30`; rows 18 and 19 contain the following decoded fields:
+
+```text
+row 18: physical_key=25, kind=4, source=0, lower=1, upper=1
+row 19: physical_key=26, kind=4, source=1, lower=1, upper=2
+```
+
+These values match `control-ids.generated.json` and confirm the row identities, but they do not identify an electrical peripheral, GPIO bank, bit, polarity, or debounce source. The application-side generic scanner reader `0x14bcbe4` accepts scanner indexes only through `0x0e` and calls loader helper `0x9efb0`; that helper reads `0xff906010 + index*4` and returns the low 12 bits. It therefore cannot be the reader for row 18/19, and no X-M5-specific application-side mapping from their `kind=4, source=0/1` fields to that MMIO block was found.
+
+The saved `xm5-input` runtime report records one access to a device identified as `gpio-ports` at base `0xff907000` in the M4 domain, plus accesses to `keyed-io-group-control` at `0xff904000`. It records no row-18/19 PC, register offset, bit value, polarity, or source-to-row conversion, and the saved board state does not expose a row-specific GPIO route. This is not sufficient to assign a GPIO/WireKind mapping. No mapping was invented, no queue event was injected, and no model or firmware was changed.
+
+The exact missing artifact is one of: (a) the X-M5 M4/peripheral corpus or route table that maps source `0/1` to an absolute register and bit/polarity, or (b) a synchronized stock trace containing the `0xff907000`/related peripheral access PC, register offset/value, row conversion, and resulting event `7/8` queue write. The existing firmware image and traces establish the row metadata but not the electrical bridge.
+
 ## Safety boundary
 
 Do not attempt an undocumented service-mode button sequence. Do not use the camera OFF switch in service mode. Do not execute RAM code, write internal flash or deploy an AF+ payload based on this record.

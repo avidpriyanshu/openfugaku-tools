@@ -149,7 +149,9 @@ source 9  -> 0xff906034
 
 The row-18/19 records’ bounds are also visible in the loaded table: source 0 accepts `1..1`, and source 1 accepts `1..2`. Runtime initialization read source 0 as `0x0a99` and source 1 as `0x0fff`, so neither satisfied its row’s bounds. This identifies the exact X-M5 input register block and source bounds without guessing a GPIO model. Polarity is still not established: the firmware masks 12-bit values and applies range tests, but the current evidence does not prove whether an asserted shutter level should be represented by `0`, `1`, or another register value.
 
-A low-overhead MMIO watch independently confirms the runtime reads: `0xff906010` was read at `0.025376 s` through `0x9ed88 → 0x9efe0 → 0x14bcbfc`, and initialization reads at `0.025831 s` covered both `0xff906010` and `0xff906014` through `0x9ed88 → 0x9efe0 → 0x14bcbfc → 0x1517974 → 0x1518cf8 → 0x16093e0`. The reads are real firmware peripheral accesses, not catalog-only addresses. The watch ended at the wall-clock limit before the scheduled S1 action, so it does not establish a pressed-level transition or polarity.
+A longer low-overhead MMIO run reached the action path while watching both source registers. It observed repeated reads of `0xff906010` and `0xff906014` through `0x151bdec → 0x1518420 → 0x1517974 → 0x14bcbe4 → 0x9efb0`, including reads around `0.888092 s` immediately after the debug action’s queue write at `0.881191 s`. The queue still received only event `0x22`, then drained at `0.888257 s`; no event `7/8` or source-array update appeared.
+
+The watch output exposes addresses and timing but not MMIO payload values, so it does not justify a polarity claim. What is established is that the real source registers are polled after the action, yet the action does not create a transition that satisfies row-18/19 bounds in the stock model. The bridge remains blocked at the input stimulus/peripheral model, not the register lookup or dispatcher. No mapping, queue, or firmware behavior was changed.
 
 ```text
 0x9ccb4 .. 0x9ccc4  compare / conditional branch back to 0x9ccb4

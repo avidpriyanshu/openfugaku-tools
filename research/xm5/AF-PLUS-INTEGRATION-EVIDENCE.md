@@ -136,11 +136,13 @@ Tracing `session.set_position` through `emulator-controls::panel::prepare` revea
 
 A cross-model scan found no verified X-M5 electrical mapping to reuse. Existing Fujifilm models consistently represent claimed S1/S2 as GPIO terms with `expected_level: false`, but the scanner sources and bounds are model-specific: common mappings use source `2/3`, physical keys `7/8`, and combined ranges such as `1..32/34`; X-M5’s authoritative rows are physical keys `25/26`, source `0/1`, and `kind_4`. No X-M5 body catalog entry defines a `controls-gpio-*` or shutter GPIO connection, and no existing model shares this X-M5 row/source tuple.
 
-The source-read trace distinguishes the predicate IDs from the physical-key rows. Runtime calls to `0x14bcbe4 → 0x9efb0` show the scanner sampler reading IDs `5`, `6`, `8`, and `9` from the row-state buffer; the calls originate through `0x1517974`/`0x1517400` and repeatedly return to the all-zero default. These IDs are not the X-M5 physical-key numbers.
+The peripheral-side probe now reaches the concrete scanner source array. Function `0x1516f88` reads `0x227b440 + (source << 1)` for `kind_4` records; records 18/19 therefore consume source slots `0` and `1`. The runtime initialization sampler `0x1517974` writes the 15 source slots at `0x227b440..0x227b45c` through `0x14bcbe4 → 0x9efb0`:
 
-The loaded scanner table at `0x1e25040` provides the physical correlation: records are 0x30 bytes apart, and records 18/19 (addresses `0x1e253a0` and `0x1e253d0`) have identifiers `0x19`/`0x1a`—decimal physical keys `25`/`26`—with input kind `4` and source fields `0`/`1`. This is runtime-loaded firmware-table evidence for the catalog’s authoritative row-18/19 identity. The neighboring records 8/9 instead carry callback pointers `0x1518964`/`0x1516274`, explaining why those were the duplicate/unclaimed callback rows.
+- source `0` / physical key `25`: `0x0a99`
+- source `1` / physical key `26`: `0x0fff`
+- other sampled slots include `2..4 = 0x0fff`, `5..7 = 0`, `8 = 0x0fff`, `9..10 = 0`, `11..13 = 0x0fff`, `14 = 0x0870`
 
-Therefore the four source reads used by `0x1518800` cannot by themselves be relabeled as physical keys 25/26. They are separate row-state predicates, while the actual key-25/key-26 records are the direct `kind_4` entries at `0x1e253a0/0x1e253d0`. The runtime evidence still shows no nonzero transition for those direct source fields and no queue event 7/8. We now have the exact firmware table locations for the correlation, but not yet the electrical peripheral register or polarity; no `WireKind` was added.
+These are runtime values, not copied catalog defaults. No subsequent source-array write occurs when the S1 action is delivered; the action still reaches the separate debug-event producer and emits `0x22`. The direct `kind_4` records read source slots `0/1`, but the current adapter does not change those slots. Their peripheral register identity and polarity remain unresolved: `0x14bcbe4` delegates the source read to `0x9efb0`, while `0x1516f88` performs the scanner bounds test against the loaded record. This narrows the next probe to the implementation/caller of `0x9efb0` and the MMIO reads it performs; no mapping or queue write was changed.
 
 ```text
 0x9ccb4 .. 0x9ccc4  compare / conditional branch back to 0x9ccb4

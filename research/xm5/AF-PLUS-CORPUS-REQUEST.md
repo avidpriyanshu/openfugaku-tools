@@ -63,3 +63,47 @@ The emulator must run stock X-M5 1.30 with:
 5. no mod, firmware write, SD-card deployment, or physical-camera action.
 
 Until these facts are supplied and independently reproduced, AF+ remains an emulator behavior contract and no firmware hook or patch target is recorded.
+
+## X-M5 scanner electrical-bridge request
+
+This is the current blocking request. Supply either a corpus artifact or a stock-emulator trace; do not satisfy it with a copied mapping from another body and do not write queue storage directly.
+
+### Required identity
+
+The evidence must be for the exact `xm5-130` image, version `1.30`, SHA-256 `0ee53160737b770ca9927b11885140228df1142d2694ba2e8e32b127f205c03c`, with the CPU/load-address mapping stated.
+
+### Required scanner facts
+
+Resolve the claimed shutter rows:
+
+- S1: row-18, event `7`, physical key `25`, `kind_4`, source `0`
+- S2: row-19, event `8`, physical key `26`, `kind_4`, source `1`
+
+For each row, provide:
+
+- the input peripheral/register block and absolute address;
+- the register/bit or mask that represents asserted and released levels;
+- polarity (`expected_level`) and debounce/settling behavior;
+- source bounds (`lower`/`upper`) and how they map to physical keys `25/26`;
+- the firmware function that samples or converts the source into scanner rows;
+- the function/data path that calls the queue producer `0x1516370`;
+- static reference plus emulator-observed read/write evidence, including PC and guest time.
+
+### Runtime trace request
+
+Run unmodified stock X-M5 1.30 with a supported input stimulus that exercises the real peripheral path. Capture, in one synchronized trace:
+
+```text
+peripheral/register read or input-level change
+  -> scanner sample/row conversion
+  -> queue append at 0x1516370
+  -> write of event 7 or 8 to 0x227b4c0...
+  -> drain at 0x1517c70 / dispatch at 0x1517b30
+  -> S1/S2 consumer
+```
+
+The trace must show the actual event/value pair, callback/consumer PC, row state before and after, and enough context to distinguish setup events `0x6, 0xb, 0x18, 0xaf, 0x17` from shutter events `7/8`. If the stock image never reads a candidate peripheral or never produces `7/8`, provide the negative trace and the corpus/static evidence that identifies the missing hardware model instead.
+
+### Acceptance rule
+
+Do not add a `WireKind`, polarity, bounds, or GPIO connection until the X-M5-specific evidence supplies all required fields or explicitly proves the input is not electrically modeled. A successful result is either a reproducible row-18/19 path to events `7/8`, or a documented stock-firmware refusal/missing-peripheral boundary. Hardware, SD-card, firmware-flash, RAM-code, and direct queue injection remain out of scope.

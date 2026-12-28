@@ -175,6 +175,14 @@ The saved `xm5-input` runtime report records one access to a device identified a
 
 The exact missing artifact is one of: (a) the X-M5 M4/peripheral corpus or route table that maps source `0/1` to an absolute register and bit/polarity, or (b) a synchronized stock trace containing the `0xff907000`/related peripheral access PC, register offset/value, row conversion, and resulting event `7/8` queue write. The existing firmware image and traces establish the row metadata but not the electrical bridge.
 
+## Bounded row-18/19 MMIO trace attempt
+
+One stock X-M5 1.30 trace was run with the existing model and timed S1/S2 actions, watching reads at `0xff907000:0x1000` and `0xff904000:0x1000`, plus writes at queue storage `0x227b4c0:0x20`. No queue data was injected and no model, firmware, hardware, or SD state was changed.
+
+The attempt did not reach the required observation boundary. Trace recording hit the 25-second host limit after only `0.01` guest seconds, before the scheduled S1/S2 actions at 2–9 seconds. The run ended with `frontier=[]` and `unmodeled=[]`; per-core instructions were `[9995999, 3723263, 3733461, 3755050, 0]`. The report showed 216 accesses to `keyed-io-group-control` at `0xff904000`, but no `gpio-ports` access at `0xff907000`, no row-conversion PC/value, and no queue write that could be attributed to event `7` or `8`. The capped instruction trace contains only `{core, pc, size}` entries and no MMIO/watch payload.
+
+This is a bounded negative result, not evidence that the peripheral is absent: the trace overhead stopped execution before the input actions. The row-18/19 electrical bridge remains unresolved. A useful next artifact must be a lower-overhead synchronized trace or an X-M5 M4/peripheral route-table export that records the `0xff907000` access offset/value, source-to-row conversion, and event `7/8` queue write.
+
 ## Safety boundary
 
 Do not attempt an undocumented service-mode button sequence. Do not use the camera OFF switch in service mode. Do not execute RAM code, write internal flash or deploy an AF+ payload based on this record.
